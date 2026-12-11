@@ -40,6 +40,8 @@ automatically **fused together**.
 
 <img src="https://mrpt.github.io/imgs/ros-pf-localization-pioneer.jpg" style="width: 500px; align: center;" />
 
+Demo video (ROS 1 version): [YouTube](https://www.youtube.com/watch?v=b5glQhT2Zac)
+
 ## Related papers
 * Optimal particle filtering algorithm:
 
@@ -75,6 +77,22 @@ the only way to set these important options is via this overriding mechanism.
 
 Refer to node launch arguments for details.
 
+**Occupancy grid maps**: the likelihood field is evaluated per grid cell, so the
+localization accuracy is limited by the map resolution. Use cells of 0.1 m or
+smaller (e.g. 0.05 m) for localization, even if a coarser map is enough for
+path planning. The default `LF_stdHit` (0.30 m) is a balance: larger values make
+the estimate lag behind the robot under odometry errors, much smaller ones make
+the particle cloud overconfident.
+
+**Point cloud maps**: the log-likelihood of a scan is
+`-mean(min(d_i^2, max_corr_distance^2))/sigma_dist`, with `d_i` the distance
+from each used scan point to its closest map point.
+Since it is a mean, not a sum over points as in the occupancy grid likelihood
+field, `sigma_dist` (in m², default `0.0025`) is much smaller than a per-point
+variance. Too large values produce a wide particle cloud whose mean lags behind
+the robot when odometry has systematic errors; too small values may collapse the
+particle cloud onto a wrong pose with real-world map errors.
+
 ## Demos
 
 ### 2D LIDAR localization with a gridmap and MVSim
@@ -89,18 +107,6 @@ to start:
 * ``rviz2`` for visualization,
 * ``mvsim`` to simulate a live robot that can be teleoperated.
 
-
-
-### Range-only (RO) localization with a set of fixed, known radio beacons
-Run:
-
-    ros2 launch mrpt_localization demo_ro.launch
-
-to start:
-
-* a dataset (rawlog format) including RO and odometry observations,
-* the mrpt localization with known beacon locations, and
-* RViz for visualization
 
 
 ## Node: mrpt_pf_localization
