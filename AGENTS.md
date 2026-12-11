@@ -88,8 +88,9 @@ list and responsibilities:
   with mvsim's ideal twist controllers; `MRPT_NAV_TEST_LOG` saves traces to
   plot with `plot_nav_traces.py`.
 
-Newer `mrpt_path_planning` APIs are used behind its `MPP_HAS_*` feature
-macros, so packages keep building against older releases.
+`mrpt_path_planning` APIs newer than the release shipped by every active ROS 2
+distro (2.1.0 as of Dec 2026) must be used behind its `MPP_HAS_*` feature
+macros; once every distro ships them, drop the gate.
 
 The planner and follower are built as a `<pkg>_component` library (composable
 node) plus a thin `<pkg>_node` executable; their launch files take
@@ -148,14 +149,20 @@ colcon test-result --verbose
 
 `colcon test --packages-select mrpt_navigation` runs headless end-to-end
 navigation batteries and anytime/continuous/fast-robot replanning tests in
-mvsim (several minutes). The demo_world2 moving box is disabled in tests
-(`MRPT_TUTORIALS_DYNAMIC_OBSTACLES=false`).
+mvsim (several minutes). The demo_world2 moving box and the unused default
+sensors of the diffdrive robot are disabled in tests
+(`MRPT_TUTORIALS_DYNAMIC_OBSTACLES=false`,
+`MRPT_TUTORIALS_DIFFDRIVE_DEFAULT_SENSORS=false`). Each mvsim test has its own
+`MVSIM_SERVER_PORT` (set in CMake; honored by MVSim >= 1.6.0), as well as its
+own ROS domain.
 `colcon test --packages-select mrpt_trajectory_follower` drives a car-like
 robot out of and back into narrow aisles in mvsim (`mrpt_trajectory_follower/test/`).
 
 CI (`.github/workflows/build-ros.yml`) builds and tests against Humble and
 Jazzy (stable + testing repos) on every push. Dependencies not yet released
-with MRPT 3 support are built from source via `.github/ci-deps.repos`.
+with MRPT 3 support are built from source via `.github/ci-deps.repos`; only
+this repository's packages are tested, one at a time (`--executor sequential`),
+since simulation tests running at once on the runner become timing-dependent.
 
 ## Release process (maintainer only)
 
@@ -192,3 +199,7 @@ Consequences for day-to-day work:
 - PR/commit titles matter: `catkin_generate_changelog` pulls merge commit
   titles and first-line commit messages verbatim into `CHANGELOG.rst`, so
   keep them descriptive and free of internal doc/section references.
+- ABI: changing the layout of a public type (data members added, removed or reordered,
+  virtual functions) or an exported signature of a library other packages link needs at least a
+  minor version bump, never a patch release: packages built against the previous release would
+  load the new library and silently corrupt memory.
