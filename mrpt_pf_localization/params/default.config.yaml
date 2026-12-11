@@ -60,7 +60,7 @@
     motion_model_2d:
       modelSelection: mmGaussian    # (mmGaussian|mmThrun)
       gaussianModel:
-        a1: 0.02    # [m/m]
+        a1: 0.04    # [m/m] (also covers systematic odometry scale errors of a few %)
         a2: 0.001  # [m/rad]
         a3: 1.0     # [deg/m]
         a4: 0.25    # [deg/deg]
@@ -139,23 +139,34 @@
     # de-serialized metric map (.mm) used as global map:
     #
     # Docs for mrpt::maps::CPointsMap::TLikelihoodOptions: https://docs.mrpt.org/reference/stable/struct_mrpt_maps_CPointsMap_TLikelihoodOptions.html
+    #
+    # The log-likelihood is -mean(min(d_i^2, max_corr_distance^2))/sigma_dist,
+    # with d_i the distance from each used scan point to its closest map point.
+    # Being a mean (not a sum over points), sigma_dist must be small to give
+    # informative weights: large values make a wide particle cloud whose mean
+    # lags behind under odometry errors. For dense 3D point clouds, increase
+    # decimation (or downsample the input) to bound the CPU cost.
     override_likelihood_point_maps:
-      sigma_dist: 0.10  # [m]
-      max_corr_distance: 1.5 # [m]
-      decimation: 50
+      sigma_dist: 0.0025  # [m^2]
+      max_corr_distance: 1.0 # [m]
+      decimation: 10
 
     # If defined, this block will override the likelihoodOptions field of the 
     # de-serialized metric map (.mm) used as global map:
     #
     # Docs for mrpt::maps::COccupancyGridMap2D::TLikelihoodOptions: https://docs.mrpt.org/reference/stable/class_mrpt_maps_COccupancyGridMap2D_TLikelihoodOptions.html
+    #
+    # The accuracy is limited by the map resolution: use cells of 0.1 m or
+    # smaller. Larger LF_stdHit values make the estimate lag behind under
+    # odometry errors; much smaller ones make the particle cloud overconfident.
     override_likelihood_gridmaps:
        likelihoodMethod: 'lmLikelihoodField_Thrun'
-       LF_stdHit: 2.0
+       LF_stdHit: 0.30  # [m]
        LF_zHit: 0.90
        LF_zRandom: 0.10
        LF_maxRange: 81.0
        LF_maxCorrsDistance: 1.0
-       LF_decimation: 1
+       LF_decimation: 2  # use every 2nd ray, to avoid overconfident weights
 
 
     # After relocalization, candidate poses are grouped using a SE(3) grid with this granularity:
