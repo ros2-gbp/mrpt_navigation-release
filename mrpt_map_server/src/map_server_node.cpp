@@ -6,7 +6,6 @@
    | All rights reserved. Released under BSD 3-Clause license. See LICENSE  |
    +------------------------------------------------------------------------+ */
 
-#include <geometry_msgs/msg/transform_stamped.h>
 #include <mrpt/config/CConfigFile.h>
 #include <mrpt/core/lock_helper.h>
 #include <mrpt/io/CFileGZInputStream.h>
@@ -22,9 +21,10 @@
 #include <mrpt/ros2bridge/time.h>
 #include <mrpt/serialization/CArchive.h>
 #include <mrpt/system/filesystem.h>	 // ASSERT_FILE_EXISTS_()
-#include <mrpt/topography/conversions.h>
+#include <mrpt_map_server/georeferencing.h>
 #include <mrpt_map_server/map_server_node.h>
 
+#include <geometry_msgs/msg/transform_stamped.hpp>
 #include <nav_msgs/msg/occupancy_grid.hpp>
 #include <tf2_geometry_msgs/tf2_geometry_msgs.hpp>
 
@@ -282,15 +282,11 @@ void MapServer::publish_map()
 		tfMsg.transform = tf2::toMsg(mrpt::ros2bridge::toROS_tfTransform(T_enu_to_map));
 		tf_broadcaster_->sendTransform(tfMsg);
 
-		// ENU -> UTM
-		mrpt::topography::TUTMCoords utmCoordsOfENU;
+		// ENU -> UTM: a translation and the grid convergence rotation.
 		int utmZone = 0;
 		char utmBand = 0;
-		mrpt::topography::GeodeticToUTM(
-			theMap_.georeferencing->geo_coord, utmCoordsOfENU, utmZone, utmBand);
-
-		// T_enu_to_utm = - utmCoordsOfENU  (without rotation, both are "ENU")
-		const auto T_enu_to_utm = mrpt::poses::CPose3D::FromTranslation(-utmCoordsOfENU);
+		const auto T_enu_to_utm =
+			mrpt_map_server::T_enu_to_utm(theMap_.georeferencing->geo_coord, utmZone, utmBand);
 
 		tfMsg.header.frame_id = "enu";	// parent
 		tfMsg.child_frame_id = "utm";  // child
